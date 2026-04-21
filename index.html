@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Uno Multiplayer</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --red: #e53935; --blue: #1976d2; --green: #388e3c; --yellow: #f9a825;
+    --black: #1a1a2e; --bg: #0f3460; --surface: #16213e; --surface2: #1a1a2e;
+    --text: #e8eaf6; --text2: #9fa8da; --radius: 10px;
+  }
+  body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* ── Screens ── */
+  .screen { display: none; min-height: 100vh; align-items: center; justify-content: center; flex-direction: column; gap: 16px; padding: 20px; }
+  .screen.active { display: flex; }
+
+  .logo { font-size: 52px; font-weight: 900; letter-spacing: -2px; color: #fff; text-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+  .logo span { color: var(--red); }
+
+  .card-box { background: var(--surface); border-radius: var(--radius); padding: 28px; width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.4); }
+  .card-box h2 { font-size: 18px; color: var(--text2); font-weight: 500; margin-bottom: 4px; }
+  input { background: var(--surface2); border: 1.5px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 12px 14px; color: var(--text); font-size: 15px; width: 100%; outline: none; transition: border-color .2s; }
+  input:focus { border-color: rgba(255,255,255,0.35); }
+  input::placeholder { color: var(--text2); }
+
+  .btn { padding: 12px 20px; border-radius: 8px; border: none; font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity .15s, transform .1s; }
+  .btn:hover { opacity: 0.88; }
+  .btn:active { transform: scale(0.97); }
+  .btn-red { background: var(--red); color: #fff; }
+  .btn-blue { background: var(--blue); color: #fff; }
+  .btn-green { background: var(--green); color: #fff; }
+  .btn-outline { background: transparent; color: var(--text2); border: 1.5px solid rgba(255,255,255,0.15); }
+  .btn-full { width: 100%; }
+  .btn-yellow { background: var(--yellow); color: #222; }
+  .btn-sm { padding: 8px 14px; font-size: 13px; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .divider { display: flex; align-items: center; gap: 10px; color: var(--text2); font-size: 13px; }
+  .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: rgba(255,255,255,0.1); }
+
+  .error-msg { background: rgba(229,57,53,0.15); border: 1px solid rgba(229,57,53,0.4); color: #ef9a9a; border-radius: 8px; padding: 10px 14px; font-size: 13px; display: none; }
+  .error-msg.show { display: block; }
+
+  .room-code { font-size: 32px; font-weight: 900; letter-spacing: 6px; color: #fff; background: var(--surface2); padding: 14px 24px; border-radius: 8px; text-align: center; cursor: pointer; border: 2px dashed rgba(255,255,255,0.2); transition: border-color .2s; }
+  .room-code:hover { border-color: rgba(255,255,255,0.5); }
+  .room-code-hint { font-size: 12px; color: var(--text2); text-align: center; }
+
+  .player-list { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+  .player-item { background: var(--surface2); border-radius: 8px; padding: 10px 14px; font-size: 14px; display: flex; align-items: center; gap: 10px; }
+  .player-avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex-shrink: 0; }
+
+  /* ── Game ── */
+  #game-screen { display: none; flex-direction: column; min-height: 100vh; padding: 8px; gap: 6px; background: var(--bg); }
+  #game-screen.active { display: flex; }
+
+  .opponents-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .opponent-box { background: var(--surface); border-radius: var(--radius); padding: 8px 12px; flex: 1; min-width: 120px; }
+  .opp-name { font-size: 12px; color: var(--text2); margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+  .opp-cards { display: flex; gap: 2px; flex-wrap: wrap; }
+  .mini-card { width: 20px; height: 30px; background: #1a237e; border-radius: 4px; border: 1px solid rgba(255,255,255,0.15); }
+
+  .center-area { background: var(--surface); border-radius: var(--radius); padding: 12px; display: flex; align-items: center; justify-content: center; gap: 16px; flex-wrap: wrap; }
+  .pile-card { width: 64px; height: 90px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 700; text-align: center; line-height: 1.2; padding: 4px; border: 3px solid rgba(255,255,255,0.3); box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
+  .deck-pile { width: 64px; height: 90px; border-radius: 10px; background: #1a237e; border: 3px solid rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; font-size: 26px; cursor: pointer; transition: transform .15s; box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
+  .deck-pile:hover { transform: scale(1.05); }
+
+  .center-info { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+  .pending-badge { background: var(--red); color: #fff; font-size: 13px; font-weight: 700; padding: 4px 12px; border-radius: 99px; }
+  .direction-badge { background: var(--surface2); color: var(--text2); font-size: 12px; padding: 4px 10px; border-radius: 99px; }
+  .wild-dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.4); }
+
+  .message-bar { background: var(--surface); border-radius: 8px; padding: 8px 14px; font-size: 13px; color: var(--text2); text-align: center; }
+  .message-bar.turn { color: #a5d6a7; }
+  .message-bar.warn { color: #ffe082; }
+  .message-bar.danger { color: #ef9a9a; }
+
+  .my-hand-area { background: var(--surface); border-radius: var(--radius); padding: 10px; }
+  .hand-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; flex-wrap: wrap; gap: 6px; }
+  .hand-label { font-size: 12px; color: var(--text2); }
+  .hand-actions { display: flex; gap: 6px; }
+  .my-cards { display: flex; flex-wrap: wrap; gap: 5px; }
+  .hand-card { width: 46px; height: 66px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; cursor: pointer; border: 2px solid rgba(255,255,255,0.15); transition: transform .15s, box-shadow .15s, border-color .15s; text-align: center; line-height: 1.15; padding: 3px; user-select: none; }
+  .hand-card:hover { transform: translateY(-8px); }
+  .hand-card.playable { border-color: rgba(255,255,255,0.6); box-shadow: 0 0 12px rgba(255,255,255,0.25); }
+  .hand-card.interruptable { border-color: #ffd54f; box-shadow: 0 0 12px rgba(255,213,79,0.5); animation: pulse .8s infinite alternate; }
+  .hand-card.unplayable { opacity: 0.45; cursor: default; }
+  .hand-card.unplayable:hover { transform: none; }
+  @keyframes pulse { from { box-shadow: 0 0 6px rgba(255,213,79,0.3); } to { box-shadow: 0 0 18px rgba(255,213,79,0.8); } }
+
+  .c-red { background: var(--red); color: #fff; }
+  .c-blue { background: var(--blue); color: #fff; }
+  .c-green { background: var(--green); color: #fff; }
+  .c-yellow { background: var(--yellow); color: #222; }
+  .c-black { background: #222; color: #fff; }
+  .c-red-effective { background: var(--red); color: #fff; }
+  .c-blue-effective { background: var(--blue); color: #fff; }
+  .c-green-effective { background: var(--green); color: #fff; }
+  .c-yellow-effective { background: var(--yellow); color: #222; }
+
+  .log-area { background: var(--surface); border-radius: var(--radius); padding: 8px 12px; max-height: 100px; overflow-y: auto; }
+  .log-item { font-size: 11px; color: var(--text2); padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+
+  .color-picker-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 100; }
+  .color-picker-box { background: var(--surface); border-radius: var(--radius); padding: 24px; text-align: center; }
+  .color-picker-box h3 { margin-bottom: 16px; color: var(--text2); }
+  .color-btns { display: flex; gap: 12px; }
+  .color-btn { width: 56px; height: 56px; border-radius: 50%; cursor: pointer; border: 3px solid rgba(255,255,255,0.2); transition: transform .15s, border-color .15s; }
+  .color-btn:hover { transform: scale(1.15); border-color: #fff; }
+
+  .winner-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center; z-index: 200; }
+  .winner-box { background: var(--surface); border-radius: var(--radius); padding: 32px; text-align: center; max-width: 320px; }
+  .winner-emoji { font-size: 56px; margin-bottom: 12px; }
+  .winner-text { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+  .winner-sub { font-size: 14px; color: var(--text2); margin-bottom: 20px; }
+
+  .turn-indicator { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #69f0ae; margin-right: 4px; animation: blink 1s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+  .uno-badge { background: #ff6f00; color: #fff; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 99px; }
+  .interrupt-hint { font-size: 11px; color: #ffd54f; text-align: center; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<!-- ── Lobby Screen ── -->
+<div id="lobby-screen" class="screen active">
+  <div class="logo">U<span>N</span>O</div>
+  <div class="card-box">
+    <h2>Neues Spiel erstellen</h2>
+    <input type="text" id="create-name" placeholder="Dein Name" maxlength="20">
+    <button class="btn btn-red btn-full" onclick="createRoom()">Raum erstellen</button>
+    <div class="divider">oder</div>
+    <h2>Spiel beitreten</h2>
+    <input type="text" id="join-name" placeholder="Dein Name" maxlength="20">
+    <input type="text" id="join-code" placeholder="Raumcode (z.B. ABC12)" maxlength="5" style="text-transform:uppercase;letter-spacing:3px">
+    <button class="btn btn-blue btn-full" onclick="joinRoom()">Beitreten</button>
+    <div id="lobby-error" class="error-msg"></div>
+  </div>
+</div>
+
+<!-- ── Waiting Room ── -->
+<div id="waiting-screen" class="screen">
+  <div class="logo" style="font-size:32px">U<span style="color:var(--red)">N</span>O</div>
+  <div class="card-box">
+    <h2>Raumcode – klicken zum Kopieren:</h2>
+    <div class="room-code" id="room-code-display" onclick="copyCode()">------</div>
+    <div class="room-code-hint">Teile diesen Code mit deinen Freunden!</div>
+    <div style="height:1px;background:rgba(255,255,255,0.08)"></div>
+    <h2>Spieler im Raum:</h2>
+    <div class="player-list" id="waiting-players"></div>
+    <div id="waiting-error" class="error-msg"></div>
+    <button id="start-btn" class="btn btn-green btn-full" onclick="startGame()" style="display:none">Spiel starten</button>
+    <div id="waiting-msg" style="font-size:13px;color:var(--text2);text-align:center">Warte auf den Raumbesitzer...</div>
+  </div>
+</div>
+
+<!-- ── Game Screen ── -->
+<div id="game-screen">
+  <div class="opponents-row" id="opponents-row"></div>
+  <div class="message-bar" id="message-bar"></div>
+  <div class="center-area">
+    <div class="deck-pile" id="deck-btn" onclick="drawCard()">🂠</div>
+    <div class="center-info">
+      <div id="direction-badge" class="direction-badge">↻</div>
+      <div id="pending-badge" class="pending-badge" style="display:none">+0</div>
+    </div>
+    <div class="pile-card c-red" id="pile-display">—</div>
+    <div id="wild-dot" class="wild-dot" style="display:none"></div>
+  </div>
+  <div class="my-hand-area">
+    <div class="hand-header">
+      <span class="hand-label" id="hand-label">Deine Karten</span>
+      <div class="hand-actions">
+        <button class="btn btn-yellow btn-sm" onclick="sayUno()">UNO!</button>
+      </div>
+    </div>
+    <div class="my-cards" id="my-cards"></div>
+    <div id="interrupt-hint" class="interrupt-hint" style="display:none">Du kannst dazwischenwerfen!</div>
+  </div>
+  <div class="log-area" id="log-area"></div>
+</div>
+
+<!-- ── Color Picker ── -->
+<div id="color-picker" class="color-picker-overlay" style="display:none">
+  <div class="color-picker-box">
+    <h3>Wähle eine Farbe</h3>
+    <div class="color-btns">
+      <div class="color-btn" style="background:var(--red)" onclick="pickColor('red')"></div>
+      <div class="color-btn" style="background:var(--blue)" onclick="pickColor('blue')"></div>
+      <div class="color-btn" style="background:var(--green)" onclick="pickColor('green')"></div>
+      <div class="color-btn" style="background:var(--yellow)" onclick="pickColor('yellow')"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Winner Overlay ── -->
+<div id="winner-overlay" class="winner-overlay" style="display:none">
+  <div class="winner-box">
+    <div class="winner-emoji">🏆</div>
+    <div class="winner-text" id="winner-text">Gewinner!</div>
+    <div class="winner-sub" id="winner-sub"></div>
+    <button class="btn btn-red btn-full" onclick="backToLobby()">Zurück zur Lobby</button>
+  </div>
+</div>
+
+<script>
+let ws = null;
+let myName = '';
+let myRoomId = '';
+let myPlayerIdx = -1;
+let isHost = false;
+let lastState = null;
+
+const COLORS_HEX = { red: '#e53935', blue: '#1976d2', green: '#388e3c', yellow: '#f9a825' };
+
+function getWsUrl() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${location.host}`;
+}
+
+function connect(cb) {
+  ws = new WebSocket(getWsUrl());
+  ws.onopen = cb;
+  ws.onmessage = e => handleMsg(JSON.parse(e.data));
+  ws.onerror = () => showError('lobby', 'Verbindungsfehler. Seite neu laden.');
+  ws.onclose = () => { if (myRoomId) showError('lobby', 'Verbindung getrennt.'); };
+}
+
+function createRoom() {
+  const name = document.getElementById('create-name').value.trim();
+  if (!name) return showError('lobby', 'Bitte gib einen Namen ein.');
+  myName = name; isHost = true;
+  connect(() => ws.send(JSON.stringify({ type: 'create', name })));
+}
+
+function joinRoom() {
+  const name = document.getElementById('join-name').value.trim();
+  const code = document.getElementById('join-code').value.trim().toUpperCase();
+  if (!name) return showError('lobby', 'Bitte gib einen Namen ein.');
+  if (!code) return showError('lobby', 'Bitte gib einen Raumcode ein.');
+  myName = name; isHost = false;
+  connect(() => ws.send(JSON.stringify({ type: 'join', name, roomId: code })));
+}
+
+function startGame() {
+  ws.send(JSON.stringify({ type: 'start' }));
+}
+
+function drawCard() {
+  ws.send(JSON.stringify({ type: 'draw' }));
+}
+
+function playCard(idx) {
+  ws.send(JSON.stringify({ type: 'play', cardIdx: idx }));
+}
+
+function pickColor(color) {
+  document.getElementById('color-picker').style.display = 'none';
+  ws.send(JSON.stringify({ type: 'pickColor', color }));
+}
+
+function sayUno() {
+  ws.send(JSON.stringify({ type: 'uno' }));
+}
+
+function backToLobby() {
+  document.getElementById('winner-overlay').style.display = 'none';
+  myRoomId = ''; myPlayerIdx = -1; lastState = null;
+  showScreen('lobby-screen');
+}
+
+function copyCode() {
+  navigator.clipboard?.writeText(myRoomId).then(() => {
+    const el = document.getElementById('room-code-display');
+    el.textContent = 'Kopiert!';
+    setTimeout(() => el.textContent = myRoomId, 1200);
+  });
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen,[id$="-screen"]').forEach(s => {
+    s.classList.remove('active');
+    if (s.id === 'game-screen') s.style.display = 'none';
+  });
+  const el = document.getElementById(id);
+  if (id === 'game-screen') { el.style.display = 'flex'; }
+  else el.classList.add('active');
+}
+
+function showError(screen, msg) {
+  const el = document.getElementById(screen === 'lobby' ? 'lobby-error' : 'waiting-error');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 4000);
+}
+
+function handleMsg(msg) {
+  if (msg.type === 'error') {
+    showError(myRoomId ? 'waiting' : 'lobby', msg.message);
+    return;
+  }
+  if (msg.type === 'joined') {
+    myRoomId = msg.roomId;
+    myPlayerIdx = msg.playerIdx;
+    isHost = myPlayerIdx === 0;
+    document.getElementById('room-code-display').textContent = myRoomId;
+    showScreen('waiting-screen');
+    return;
+  }
+  if (msg.type === 'state') {
+    lastState = msg.state;
+    renderState(msg.state);
+  }
+}
+
+function cardLabel(c) {
+  const map = { skip: 'Aussetzen', reverse: 'Wechsel', '+2': '+2', 'wild+4': '+4', 'wild+10': '+10', '+10': '+10', wild: 'Wild' };
+  return map[c.value] || c.value;
+}
+
+function cardColorClass(c, wildColor) {
+  if (c.color === 'black' && wildColor) return 'c-' + wildColor;
+  if (c.color === 'black') return 'c-black';
+  return 'c-' + c.color;
+}
+
+function isPlus(c) { return ['+2','wild+4','+4','wild+10','+10'].includes(c.value); }
+function canPlayCard(card, top, ec, pending) {
+  if (pending > 0) return isPlus(card);
+  if (card.color === 'black') return true;
+  if (card.color === ec) return true;
+  if (card.value === top.value) return true;
+  return false;
+}
+function canInterruptCard(card, top) {
+  return card.color === top.color && card.value === top.value;
+}
+
+const AVATAR_COLORS = ['#e53935','#1976d2','#388e3c','#f9a825','#7b1fa2','#0097a7'];
+
+function renderState(s) {
+  if (s.phase === 'lobby') {
+    showScreen('waiting-screen');
+    const list = document.getElementById('waiting-players');
+    list.innerHTML = s.players.map((p, i) => {
+      const col = AVATAR_COLORS[i % AVATAR_COLORS.length];
+      return `<div class="player-item"><div class="player-avatar" style="background:${col}22;color:${col}">${p.name[0].toUpperCase()}</div><span>${p.name}${p.isYou?' (Du)':''}${i===0?' 👑':''}</span></div>`;
+    }).join('');
+    const startBtn = document.getElementById('start-btn');
+    const waitMsg = document.getElementById('waiting-msg');
+    if (isHost) { startBtn.style.display = 'block'; waitMsg.style.display = 'none'; }
+    else { startBtn.style.display = 'none'; waitMsg.style.display = 'block'; }
+    return;
+  }
+
+  if (s.phase === 'playing' || s.phase === 'over') {
+    showScreen('game-screen');
+  }
+
+  if (s.gameOver) {
+    const isMe = s.winner === s.players[s.viewerIdx].name;
+    document.getElementById('winner-text').textContent = isMe ? '🎉 Du hast gewonnen!' : `${s.winner} hat gewonnen!`;
+    document.getElementById('winner-sub').textContent = isMe ? 'Herzlichen Glückwunsch!' : 'Vielleicht klappt es beim nächsten Mal!';
+    document.getElementById('winner-overlay').style.display = 'flex';
+    return;
+  }
+
+  // Opponents
+  const opponents = s.players.filter((_, i) => i !== s.viewerIdx);
+  document.getElementById('opponents-row').innerHTML = opponents.map(p => {
+    const isTurn = s.players[s.current].name === p.name;
+    return `<div class="opponent-box">
+      <div class="opp-name">${isTurn ? '<span class="turn-indicator"></span>' : ''}${p.name}${p.saidUno ? ' <span class="uno-badge">UNO</span>' : ''} <span style="margin-left:auto;font-size:11px;color:#7986cb">${p.cardCount} Karten</span></div>
+      <div class="opp-cards">${Array(p.cardCount).fill('<div class="mini-card"></div>').join('')}</div>
+    </div>`;
+  }).join('');
+
+  // Message bar
+  const isMyTurn = s.current === s.viewerIdx;
+  const mb = document.getElementById('message-bar');
+  mb.textContent = s.message || '';
+  mb.className = 'message-bar' + (isMyTurn ? ' turn' : s.pendingDraw > 0 ? ' warn' : '');
+
+  // Center
+  const top = s.topCard;
+  const wc = s.wildColor;
+  const ec = top.color === 'black' ? (wc || 'red') : top.color;
+  const pileEl = document.getElementById('pile-display');
+  pileEl.textContent = cardLabel(top);
+  pileEl.className = 'pile-card ' + cardColorClass(top, wc);
+
+  const pendBadge = document.getElementById('pending-badge');
+  if (s.pendingDraw > 0) { pendBadge.style.display = 'block'; pendBadge.textContent = '+' + s.pendingDraw; }
+  else pendBadge.style.display = 'none';
+
+  document.getElementById('direction-badge').textContent = s.direction === 1 ? '↻ Uhrzeiger' : '↺ Gegen-Uhrzeiger';
+
+  const wildDot = document.getElementById('wild-dot');
+  if (wc) { wildDot.style.display = 'block'; wildDot.style.background = COLORS_HEX[wc] || 'gray'; }
+  else wildDot.style.display = 'none';
+
+  // My hand
+  const myCards = document.getElementById('my-cards');
+  document.getElementById('hand-label').textContent = `Deine Karten (${s.myHand.length})`;
+
+  let hasInterruptable = false;
+  myCards.innerHTML = s.myHand.map((card, i) => {
+    const playable = isMyTurn && canPlayCard(card, top, ec, s.pendingDraw);
+    const interruptable = !isMyTurn && canInterruptCard(card, top);
+    if (interruptable) hasInterruptable = true;
+    let cls = 'hand-card ' + cardColorClass(card, null);
+    let onclick = '';
+    if (isMyTurn && !s.awaitingColor) {
+      onclick = `playCard(${i})`;
+      cls += playable ? ' playable' : ' unplayable';
+    } else if (interruptable) {
+      onclick = `playCard(${i})`;
+      cls += ' interruptable';
+    } else if (!isMyTurn) {
+      cls += ' unplayable';
+    }
+    return `<div class="${cls}" onclick="${onclick}" title="${cardLabel(card)}">${cardLabel(card)}</div>`;
+  }).join('');
+
+  document.getElementById('interrupt-hint').style.display = hasInterruptable ? 'block' : 'none';
+
+  // Color picker
+  const cp = document.getElementById('color-picker');
+  cp.style.display = (s.awaitingColor && s.awaitingColorFrom === s.viewerIdx) ? 'flex' : 'none';
+
+  // Log
+  document.getElementById('log-area').innerHTML = s.log.map(l => `<div class="log-item">${l}</div>`).join('');
+
+  // Deck button state
+  document.getElementById('deck-btn').style.opacity = isMyTurn ? '1' : '0.4';
+  document.getElementById('deck-btn').style.cursor = isMyTurn ? 'pointer' : 'default';
+}
+</script>
+</body>
+</html>
